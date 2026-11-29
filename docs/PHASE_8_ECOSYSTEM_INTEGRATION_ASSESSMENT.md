@@ -1,0 +1,13 @@
+# PHASE 8C — ECOSYSTEM INTEGRATION ASSESSMENT
+## Bengkel Management System (BMS SaaS)
+
+**Aturan Wajib**: Nol integrasi langsung ke database eksternal (*zero shared DB*); tidak mengintegrasikan layanan yang belum memiliki mitra, dokumentasi API resmi, atau mekanisme teknis yang layak.
+
+| Kandidat Ekosistem | Masalah Bisnis & Pengguna | Sumber → Tujuan & Data | Auth, Idempotency, Retry/DLQ, & Konflik | Biaya, Privasi, & AC | Status Rekomendasi |
+|---|---|---|---|---|---|
+| **1. Sistem Akuntansi (Jurnal/Accurate)** | Rekap jurnal manual rawan selisih bagi akuntan/owner bengkel. | BMS → Akuntansi: invoice sah, pembayaran/DP, refund, HPP, PO/GRN. | OAuth2, `idempotency_key` per dokumen, Outbox + DLQ; BMS sumber kebenaran transaksi operasional. | Biaya API per tenant; risiko salah mapping COA. AC: 0 jurnal ganda, rekonsiliasi harian cocok 100%. | **PRIORITAS P1** *(saat diminta tenant pilot)* |
+| **2. Katalog / Marketplace Suku Cadang** | Pencarian harga & ketersediaan part lintas distributor oleh kepala gudang. | Marketplace ↔ BMS Purchasing (`V2-16` adapter): SKU, harga, ketersediaan, status PO. | API Key/OAuth2 per tenant, mapping `supplier_sku_mappings`, stok hanya bertambah via GRN. | Biaya kemitraan/margin; risiko harga usang. AC: PO gagal sync tidak menghapus PO lokal. | **PRIORITAS P2** *(setelah 1 pemasok live)* |
+| **3. Identity Provider / SSO (OIDC)** | Login terpusat untuk grup bengkel besar & klien armada korporasi. | IdP → BMS: klaim `sub`, `email`, grup terverifikasi. | OIDC Authorization Code + PKCE; otorisasi role/tenant tetap dikontrol server BMS. | Biaya IdP di sisi klien; risiko salah mapping domain. AC: domain tak terdaftar ditolak. | **PRIORITAS P2** *(segmen enterprise)* |
+| **4. Sistem CRM Eksternal** | Kampanye retensi & segmentasi pelanggan oleh tim pemasaran bengkel besar. | BMS → CRM: profil dasar + tanggal servis terakhir (hanya jika `communication_opt_in = true`). | Webhook outbound HMAC-SHA256 + idempotency. | Risiko privasi PII; wajib patuhi opt-out. AC: 0 pelanggan opt-out terkirim ke CRM. | **PRIORITAS P3** |
+| **5. Manajemen Armada / Telematics Eksternal** | Pembaruan odometer & jadwal armada otomatis. | Telematics → **Aplikasi Kendaraan** → BMS. | OAuth2 lewat Aplikasi Kendaraan sebagai hub sumber kendaraan. | Biaya per kendaraan. AC: odometer mundur memicu flag verifikasi manual. | **PRIORITAS P2** *(via Vehicle App)* |
+| **6. Layanan Analitik Eksternal (BI Tools)** | Eksplorasi data kustom untuk grup multi-cabang besar. | BMS Read-Only Export / API `/api/v1/reports/*` → BI Tool. | Token Sanctum scoped per tenant & cabang. | Biaya lisensi BI klien; risiko kebocoran lintas tenant. AC: 0 akses DB langsung. | **PRIORITAS P3** |
